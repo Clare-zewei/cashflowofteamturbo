@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  frontend:
+    build: ./frontend
+    container_name: teamturbo-frontend
+    ports:
+      - "3030:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3031
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - teamturbo-network
+
+  backend:
+    build: ./backend
+    container_name: teamturbo-backend
+    ports:
+      - "3031:8080"
+    environment:
+      - NODE_ENV=development
+      - PORT=8080
+      - DATABASE_URL=postgresql://postgres:teamturbo123@postgres:5432/teamturbo_dev
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - teamturbo-network
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: teamturbo-postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=teamturbo123
+      - POSTGRES_DB=teamturbo_dev
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/migrations:/docker-entrypoint-initdb.d/migrations
+    networks:
+      - teamturbo-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: teamturbo-redis
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - teamturbo-network
+
+networks:
+  teamturbo-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
